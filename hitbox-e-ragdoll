@@ -1,0 +1,340 @@
+local Players = game:GetService("Players")
+local player = Players.LocalPlayer
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "HitboxExpanderGUI"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = player:WaitForChild("PlayerGui")
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Name = "MainFrame"
+mainFrame.Size = UDim2.new(0, 300, 0, 200)
+mainFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
+mainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+mainFrame.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+mainFrame.BorderSizePixel = 0
+mainFrame.Parent = screenGui
+
+local dragDetector = Instance.new("UIDragDetector")
+dragDetector.Parent = mainFrame
+
+local title = Instance.new("TextLabel")
+title.Name = "Title"
+title.Text = "Hitbox e Ant Ragdoll do Pereiraa"
+title.Size = UDim2.new(1, 0, 0, 30)
+title.Position = UDim2.new(0, 0, 0, 0)
+title.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.Font = Enum.Font.SourceSansBold
+title.TextSize = 18
+title.Parent = mainFrame
+
+local sizeLabel = Instance.new("TextLabel")
+sizeLabel.Name = "SizeLabel"
+sizeLabel.Text = "Factor of Expander:"
+sizeLabel.Size = UDim2.new(0.6, -10, 0, 25)
+sizeLabel.Position = UDim2.new(0, 10, 0, 40)
+sizeLabel.BackgroundTransparency = 1
+sizeLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+sizeLabel.TextXAlignment = Enum.TextXAlignment.Left
+sizeLabel.Parent = mainFrame
+
+local sizeSlider = Instance.new("TextBox")
+sizeSlider.Name = "SizeSlider"
+sizeSlider.Text = "1.5"
+sizeSlider.Size = UDim2.new(0.4, -10, 0, 25)
+sizeSlider.Position = UDim2.new(0.6, 0, 0, 40)
+sizeSlider.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+sizeSlider.TextColor3 = Color3.fromRGB(255, 255, 255)
+sizeSlider.Parent = mainFrame
+
+local partSelectorFrame = Instance.new("Frame")
+partSelectorFrame.Name = "PartSelectorFrame"
+partSelectorFrame.Size = UDim2.new(0, 120, 0, 80)
+partSelectorFrame.Position = UDim2.new(1, 10, 0, 0)
+partSelectorFrame.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+partSelectorFrame.BorderSizePixel = 0
+partSelectorFrame.Visible = false
+partSelectorFrame.Parent = mainFrame
+
+local headButton = Instance.new("TextButton")
+headButton.Name = "HeadButton"
+headButton.Text = "Head"
+headButton.Size = UDim2.new(1, 0, 0, 25)
+headButton.Position = UDim2.new(0, 0, 0, 5)
+headButton.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
+headButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+headButton.Parent = partSelectorFrame
+
+local torsoButton = Instance.new("TextButton")
+torsoButton.Name = "TorsoButton"
+torsoButton.Text = "HumanoidRootPart"
+torsoButton.Size = UDim2.new(1, 0, 0, 25)
+torsoButton.Position = UDim2.new(0, 0, 0, 35)
+torsoButton.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
+torsoButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+torsoButton.Parent = partSelectorFrame
+
+local selectPartButton = Instance.new("TextButton")
+selectPartButton.Name = "SelectPartButton"
+selectPartButton.Text = "Select Part"
+selectPartButton.Size = UDim2.new(0.4, -10, 0, 25)
+selectPartButton.Position = UDim2.new(0.6, 0, 0, 70)
+selectPartButton.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+selectPartButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+selectPartButton.Parent = mainFrame
+
+local currentPart = "HumanoidRootPart"
+local currentPartLabel = Instance.new("TextLabel")
+currentPartLabel.Name = "CurrentPartLabel"
+currentPartLabel.Text = "Part: " .. currentPart
+currentPartLabel.Size = UDim2.new(0.6, -10, 0, 25)
+currentPartLabel.Position = UDim2.new(0, 10, 0, 70)
+currentPartLabel.BackgroundTransparency = 1
+currentPartLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+currentPartLabel.TextXAlignment = Enum.TextXAlignment.Left
+currentPartLabel.Parent = mainFrame
+
+local applyButton = Instance.new("TextButton")
+applyButton.Name = "ApplyButton"
+applyButton.Text = "Activate Hitbox"
+applyButton.Size = UDim2.new(0.45, -10, 0, 30)
+applyButton.Position = UDim2.new(0, 10, 1, -40)
+applyButton.BackgroundColor3 = Color3.fromRGB(60, 140, 60)
+applyButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+applyButton.Parent = mainFrame
+
+local resetButton = Instance.new("TextButton")
+resetButton.Name = "ResetButton"
+resetButton.Text = "Reset Hitbox"
+resetButton.Size = UDim2.new(0.45, -10, 0, 30)
+resetButton.Position = UDim2.new(0.55, 0, 1, -40)
+resetButton.BackgroundColor3 = Color3.fromRGB(140, 60, 60)
+resetButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+resetButton.Parent = mainFrame
+
+-- Cada peça de um novo personagem tem seu próprio tamanho original.
+local originalSizes = {}
+local activeFactors = {}
+local connections = {}
+
+local function applySizeChanges(otherPlayer, partName, factor)
+    if otherPlayer == player then return end
+    local character = otherPlayer.Character
+    if not character then return end
+
+    local part = character:FindFirstChild(partName)
+    if not part or not part:IsA("BasePart") then return end
+
+    local saved = originalSizes[otherPlayer]
+    if not saved then
+        saved = {}
+        originalSizes[otherPlayer] = saved
+    end
+
+    local originalSize = saved[part] or part.Size
+    local newSize = originalSize * factor
+    if not (newSize.X > 0 and newSize.X < math.huge
+        and newSize.Y > 0 and newSize.Y < math.huge
+        and newSize.Z > 0 and newSize.Z < math.huge) then
+        return
+    end
+
+    saved[part] = originalSize
+    part.Size = newSize
+end
+
+local function resetSizes(otherPlayer)
+    local saved = originalSizes[otherPlayer]
+    if not saved then return end
+
+    for part, originalSize in pairs(saved) do
+        if part.Parent then
+            part.Size = originalSize
+        end
+    end
+
+    originalSizes[otherPlayer] = nil
+end
+
+selectPartButton.MouseButton1Click:Connect(function()
+    partSelectorFrame.Visible = not partSelectorFrame.Visible
+end)
+
+headButton.MouseButton1Click:Connect(function()
+    currentPart = "Head"
+    currentPartLabel.Text = "Part: Head"
+    partSelectorFrame.Visible = false
+end)
+
+torsoButton.MouseButton1Click:Connect(function()
+    currentPart = "HumanoidRootPart"
+    currentPartLabel.Text = "Part: HumanoidRootPart"
+    partSelectorFrame.Visible = false
+end)
+
+applyButton.MouseButton1Click:Connect(function()
+    local factor = tonumber(sizeSlider.Text)
+    if not factor or not (factor > 0 and factor < math.huge) then
+        factor = 1.5
+        sizeSlider.Text = "1.5"
+    end
+
+    activeFactors[currentPart] = factor
+    for _, otherPlayer in ipairs(Players:GetPlayers()) do
+        if otherPlayer ~= player then
+            applySizeChanges(otherPlayer, currentPart, factor)
+        end
+    end
+end)
+
+resetButton.MouseButton1Click:Connect(function()
+    activeFactors = {}
+    for otherPlayer in pairs(originalSizes) do
+        resetSizes(otherPlayer)
+    end
+end)
+
+local function watchPlayer(otherPlayer)
+    if otherPlayer == player or connections[otherPlayer] then return end
+
+    local links = {}
+    connections[otherPlayer] = links
+
+    local function clearCharacter()
+        if links.childAdded then
+            links.childAdded:Disconnect()
+            links.childAdded = nil
+        end
+        resetSizes(otherPlayer)
+    end
+
+    local function onCharacterAdded(character)
+        clearCharacter()
+
+        -- Algumas peças ainda não existem quando CharacterAdded dispara.
+        links.childAdded = character.ChildAdded:Connect(function(part)
+            if otherPlayer.Character ~= character then return end
+            local factor = activeFactors[part.Name]
+            if factor then
+                applySizeChanges(otherPlayer, part.Name, factor)
+            end
+        end)
+
+        for partName, factor in pairs(activeFactors) do
+            applySizeChanges(otherPlayer, partName, factor)
+        end
+    end
+
+    links.added = otherPlayer.CharacterAdded:Connect(onCharacterAdded)
+    links.removing = otherPlayer.CharacterRemoving:Connect(clearCharacter)
+    if otherPlayer.Character then
+        onCharacterAdded(otherPlayer.Character)
+    end
+end
+
+Players.PlayerAdded:Connect(watchPlayer)
+
+Players.PlayerRemoving:Connect(function(otherPlayer)
+    local links = connections[otherPlayer]
+    if links then
+        for _, connection in pairs(links) do
+            connection:Disconnect()
+        end
+        connections[otherPlayer] = nil
+    end
+    resetSizes(otherPlayer)
+end)
+
+for _, otherPlayer in ipairs(Players:GetPlayers()) do
+    watchPlayer(otherPlayer)
+end
+
+-- Anti-Ragdoll local, independente dos controles da hitbox.
+local antiButton = Instance.new("TextButton")
+antiButton.Name = "AntiRagdollButton"
+antiButton.Text = "Anti-Ragdoll: OFF"
+antiButton.Size = UDim2.new(1, -20, 0, 32)
+antiButton.Position = UDim2.new(0, 10, 0, 111)
+antiButton.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+antiButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+antiButton.Parent = mainFrame
+
+local states = Enum.HumanoidStateType
+local antiEnabled = false
+local protectedHumanoid
+local previousStates
+local watchedCharacter
+local onAdded, onRemoved
+
+local function restoreStates()
+    if protectedHumanoid and protectedHumanoid.Parent then
+        for state, enabled in pairs(previousStates) do
+            protectedHumanoid:SetStateEnabled(state, enabled)
+        end
+    end
+    protectedHumanoid = nil
+    previousStates = nil
+end
+
+local function updateProtection()
+    local humanoid = antiEnabled and watchedCharacter
+        and watchedCharacter:FindFirstChildOfClass("Humanoid") or nil
+    if humanoid == protectedHumanoid then return end
+
+    restoreStates()
+    if not humanoid or humanoid.Health <= 0 then return end
+
+    local current = humanoid:GetState()
+    previousStates = {
+        [states.FallingDown] = humanoid:GetStateEnabled(states.FallingDown),
+        [states.Ragdoll] = humanoid:GetStateEnabled(states.Ragdoll),
+    }
+    protectedHumanoid = humanoid
+    humanoid:SetStateEnabled(states.FallingDown, false)
+    humanoid:SetStateEnabled(states.Ragdoll, false)
+
+    if (current == states.FallingDown or current == states.Ragdoll)
+        and humanoid:GetStateEnabled(states.GettingUp) then
+        humanoid:ChangeState(states.GettingUp)
+    end
+end
+
+local function watchLocalCharacter(character)
+    if onAdded then onAdded:Disconnect() end
+    if onRemoved then onRemoved:Disconnect() end
+    restoreStates()
+    watchedCharacter = character
+    if not character then return end
+
+    -- O Humanoid pode carregar depois de CharacterAdded.
+    local function humanoidChanged(child)
+        if child:IsA("Humanoid") then updateProtection() end
+    end
+    onAdded = character.ChildAdded:Connect(humanoidChanged)
+    onRemoved = character.ChildRemoved:Connect(humanoidChanged)
+    updateProtection()
+end
+
+antiButton.Activated:Connect(function()
+    antiEnabled = not antiEnabled
+    updateProtection()
+    antiButton.Text = antiEnabled and "Anti-Ragdoll: ON" or "Anti-Ragdoll: OFF"
+    antiButton.BackgroundColor3 = antiEnabled
+        and Color3.fromRGB(60, 140, 60) or Color3.fromRGB(60, 60, 60)
+end)
+
+local localSpawn = player.CharacterAdded:Connect(watchLocalCharacter)
+local localDespawn = player.CharacterRemoving:Connect(function(character)
+    if character == watchedCharacter then watchLocalCharacter(nil) end
+end)
+watchLocalCharacter(player.Character)
+
+local function stopProtection()
+    antiEnabled = false
+    localSpawn:Disconnect()
+    localDespawn:Disconnect()
+    watchLocalCharacter(nil)
+end
+screenGui.Destroying:Connect(stopProtection)
+script.Destroying:Connect(stopProtection)
